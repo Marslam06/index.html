@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pour toi 💖</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #ffd1e8, #ffb3d9);
+    font-family: "Comic Sans MS", "Segoe Script", cursive;
+    color: #d6006f;
+    overflow: hidden;
+  }
+
+  .carte {
+    position: relative;
+    z-index: 10;
+    background: #fff0f7;
+    border: 4px solid #ff4fa3;
+    border-radius: 24px;
+    padding: 40px 30px;
+    max-width: 420px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(255, 79, 163, 0.4);
+  }
+
+  h1 { font-size: 1.6rem; margin-bottom: 25px; line-height: 1.3; }
+  p  { font-size: 1.2rem; line-height: 1.5; margin-bottom: 20px; }
+
+  button {
+    position: relative;
+    z-index: 11;
+    background: #ff4fa3;
+    color: white;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 30px;
+    font-size: 1.1rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+  }
+  button:hover { transform: scale(1.1); background: #e6007e; }
+
+  .ecran { display: none; }
+  .ecran.actif { display: block; animation: apparition 0.6s ease; }
+
+  @keyframes apparition {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .coeur {
+    position: fixed;
+    top: -40px;
+    z-index: 1;
+    user-select: none;
+    pointer-events: none;
+    animation: tomber linear forwards;
+  }
+  @keyframes tomber {
+    to { transform: translateY(110vh) rotate(360deg); }
+  }
+
+  .surprise {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+    background: radial-gradient(ellipse at bottom, #50204f, #160d2b 75%);
+  }
+  .surprise.actif { display: flex; pointer-events: auto; }
+
+  .surprise .coeur { z-index: 2; }
+
+  .feux-artifice {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .message-final {
+    position: relative;
+    z-index: 3;
+    padding: 24px;
+    color: #fff0f7;
+    font-size: clamp(2rem, 8vw, 4rem);
+    text-align: center;
+    text-shadow: 0 0 18px #ff4fa3, 0 0 40px #ff4fa3;
+  }
+  .message-final[hidden] { display: none; }
+
+  .message-final:not([hidden]) {
+    animation:
+      surgir 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) both,
+      pulsation 2.4s ease-in-out 1.1s infinite;
+  }
+
+  @keyframes surgir {
+    0%   { opacity: 0; transform: scale(0.1) rotate(-12deg); filter: blur(12px); }
+    60%  { opacity: 1; filter: blur(0); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0); }
+  }
+
+  @keyframes pulsation {
+    0%, 100% { transform: scale(1);    text-shadow: 0 0 18px #ff4fa3, 0 0 40px #ff4fa3; }
+    50%      { transform: scale(1.06); text-shadow: 0 0 28px #ff4fa3, 0 0 70px #ff4fa3; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="carte">
+
+    <!-- ÉCRAN 1 : la question -->
+    <div id="ecran1" class="ecran actif">
+      <h1>💖 C'est l'anniv de qui ? 💖</h1>
+      <button type="button" id="btnMoi">Moi!</button>
+    </div>
+
+    <!-- ÉCRAN 2 : ce qui s'ouvre après le clic -->
+    <div id="ecran2" class="ecran">
+      <h1>🌸 C'est vrai ! joyeux anniversaire mon Amour 🌸</h1>
+      <p>Tu es la meilleure des copines, chérie et de ce fait, je voulais te le souhaiter d’une façon différente alors voilaaaa.<br><br>  💕Joyeux anniversaire Baby💕 <br>💕Je t’aime Ma princesse. 💕</p>
+      <button type="button" id="btnSurprise">Une surprise pour toi 💖</button>
+    </div>
+
+  </div>
+
+  <section id="zoneSurprise" class="surprise" aria-label="Feux d'artifice en forme de cœur">
+    <canvas id="zoneCanvas" class="feux-artifice" aria-hidden="true"></canvas>
+    <h1 id="texteFinal" class="message-final" hidden>Pour la plus Belle Jade ❤️</h1>
+  </section>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Éléments ----------
+  var ecran1 = document.getElementById("ecran1");
+  var ecran2 = document.getElementById("ecran2");
+  var btnMoi = document.getElementById("btnMoi");
+  var btnSurprise = document.getElementById("btnSurprise");
+  var zoneSurprise = document.getElementById("zoneSurprise");
+  var zoneCanvas = document.getElementById("zoneCanvas");
+  var ctx = zoneCanvas.getContext("2d");
+  var texteFinal = document.getElementById("texteFinal");
+
+  // ---------- Réglages ----------
+  var COEURS_FEU = ["💕", "💗", "❤️", "💖", "💝"];
+  var TAILLE_DEPART = 28;
+  var DUREE_MONTEE_FINALE = 3500;
+  var DUREE_GONFLEMENT = 2500;
+  var DUREE_FEU_NORMAL = 10000;
+
+  // ---------- État ----------
+  var fusees = [];
+  var particules = [];
+  var debutFeu = 0;
+  var derniereFusee = 0;
+  var finaleLancee = false;
+  var flash = 0;
+  var intervallePluie = null;
+
+  // ---------- Cœurs qui tombent ----------
+  function creerCoeur(conteneur) {
+    var c = document.createElement("div");
+    c.className = "coeur";
+    c.textContent = ["💖", "💗", "💕", "❤️", "💘"][Math.floor(Math.random() * 5)];
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.fontSize = 16 + Math.random() * 28 + "px";
+    c.style.animationDuration = 4 + Math.random() * 5 + "s";
+    (conteneur || document.body).appendChild(c);
+    setTimeout(function () { c.remove(); }, 9000);
+  }
+
+  function pluieDeCoeurs(n) {
+    for (var i = 0; i < n; i++) {
+      setTimeout(function () { creerCoeur(); }, i * 80);
+    }
+  }
+
+  function pluieFinale() {
+    clearInterval(intervallePluie);
+    for (var i = 0; i < 60; i++) {
+      setTimeout(function () { creerCoeur(zoneSurprise); }, i * 40);
+    }
+    intervallePluie = setInterval(function () { creerCoeur(zoneSurprise); }, 150);
+  }
+
+  // ---------- Canvas ----------
+  function redimensionnerCanvas() {
+    var ratio = window.devicePixelRatio || 1;
+    zoneCanvas.width = window.innerWidth * ratio;
+    zoneCanvas.height = window.innerHeight * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  function lancerFusee(finale) {
+    var largeur = window.innerWidth;
+    var hauteur = window.innerHeight;
+    fusees.push({
+      x: finale ? largeur / 2 : largeur * (0.12 + Math.random() * 0.76),
+      departY: hauteur + 20,
+      cibleY: finale ? hauteur * 0.42 : hauteur * (0.16 + Math.random() * 0.4),
+      depart: performance.now(),
+      duree: finale ? DUREE_MONTEE_FINALE : 850 + Math.random() * 450,
+      finale: finale,
+      tailleMax: Math.min(largeur * 0.7, hauteur * 0.45, 380)
+    });
+  }
+
+  function exploser(fusee) {
+    var nombre = fusee.finale ? 110 : 22 + Math.floor(Math.random() * 16);
+    for (var i = 0; i < nombre; i++) {
+      var angle = Math.random() * Math.PI * 2;
+      var vitesse = fusee.finale ? 2.5 + Math.random() * 4.5 : 1.4 + Math.random() * 2.2;
+      particules.push({
+        x: fusee.x,
+        y: fusee.cibleY,
+        vx: Math.cos(angle) * vitesse,
+        vy: Math.sin(angle) * vitesse,
+        coeur: COEURS_FEU[Math.floor(Math.random() * COEURS_FEU.length)],
+        taille: fusee.finale ? 22 + Math.random() * 22 : 14 + Math.random() * 14,
+        vie: 1,
+        fondu: fusee.finale ? 0.007 : 0.012
+      });
+    }
+  }
+
+  function explosionFinale() {
+    flash = 1;
+    setTimeout(function () { texteFinal.hidden = false; }, 400);
+    pluieFinale();
+  }
+
+  function animerFeux(maintenant) {
+    var largeur = window.innerWidth;
+    var hauteur = window.innerHeight;
+    ctx.clearRect(0, 0, largeur, hauteur);
+
+    if (flash > 0) {
+      ctx.fillStyle = "rgba(255, 220, 240, " + (flash * 0.8) + ")";
+      ctx.fillRect(0, 0, largeur, hauteur);
+      flash -= 0.04;
+    }
+
+    if (maintenant - debutFeu < DUREE_FEU_NORMAL && maintenant - derniereFusee > 380) {
+      lancerFusee(false);
+      derniereFusee = maintenant;
+    } else if (maintenant - debutFeu >= DUREE_FEU_NORMAL && !finaleLancee) {
+      fusees = [];
+      particules = [];
+      lancerFusee(true);
+      finaleLancee = true;
+    }
+
+    fusees = fusees.filter(function (fusee) {
+      var ecoule = maintenant - fusee.depart;
+      var x = fusee.x;
+      var y;
+      var taille = TAILLE_DEPART;
+      var pret = false;
+
+      if (fusee.finale) {
+        var total = fusee.duree + DUREE_GONFLEMENT;
+        var g = Math.min(ecoule / total, 1);
+
+        taille = TAILLE_DEPART + (fusee.tailleMax - TAILLE_DEPART) * Math.pow(g, 1.6);
+
+        if (ecoule < fusee.duree) {
+          var p = ecoule / fusee.duree;
+          var pEase = 1 - Math.pow(1 - p, 2);
+          y = fusee.departY + (fusee.cibleY - fusee.departY) * pEase;
+        } else {
+          y = fusee.cibleY;
+        }
+
+        var tremblement = Math.pow(g, 2) * 18;
+        x += (Math.random() - 0.5) * 2 * tremblement;
+        y += (Math.random() - 0.5) * 2 * tremblement;
+
+        ctx.shadowColor = "#ff4fa3";
+        ctx.shadowBlur = 10 + g * 50;
+        pret = g >= 1;
+      } else {
+        var pn = Math.min(ecoule / fusee.duree, 1);
+        y = fusee.departY + (fusee.cibleY - fusee.departY) * pn;
+        pret = pn >= 1;
+      }
+
+      ctx.font = taille + "px serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("💖", x, y);
+      ctx.shadowBlur = 0;
+
+      if (!pret) return true;
+      exploser(fusee);
+      if (fusee.finale) explosionFinale();
+      return false;
+    });
+
+    particules = particules.filter(function (pt) {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.035;
+      pt.vie -= pt.fondu;
+      ctx.globalAlpha = Math.max(pt.vie, 0);
+      ctx.font = pt.taille + "px serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pt.coeur, pt.x, pt.y);
+      ctx.globalAlpha = 1;
+      return pt.vie > 0;
+    });
+
+    if (finaleLancee && !texteFinal.hidden && !fusees.length && !particules.length && flash <= 0) return;
+    requestAnimationFrame(animerFeux);
+  }
+
+  // ---------- Navigation entre les écrans ----------
+  function afficherEcran2() {
+    ecran1.classList.remove("actif");
+    ecran2.classList.add("actif");
+    pluieDeCoeurs(30);
+  }
+
+  function afficherSurprise() {
+    ecran2.classList.remove("actif");
+    zoneSurprise.classList.add("actif");
+    texteFinal.hidden = true;
+    clearInterval(intervallePluie);
+    fusees = [];
+    particules = [];
+    finaleLancee = false;
+    flash = 0;
+    redimensionnerCanvas();
+    debutFeu = performance.now();
+    derniereFusee = debutFeu - 400;
+    requestAnimationFrame(animerFeux);
+  }
+
+  // ---------- Branchement des boutons ----------
+  btnMoi.addEventListener("click", afficherEcran2);
+  btnSurprise.addEventListener("click", afficherSurprise);
+  window.addEventListener("resize", redimensionnerCanvas);
+
+  setInterval(function () { creerCoeur(); }, 500);
+})();
+</script>
+
+</body>
+</html>
